@@ -136,9 +136,11 @@ $stmt = $conn->query("
 
 $counts = [];
 $componentTotals = [];
+$studentsByComponent = [];
 foreach ($components as $component) {
     $counts[$component] = [];
     $componentTotals[$component] = 0;
+    $studentsByComponent[$component] = [];
 }
 
 $seenIdentities = [];
@@ -167,6 +169,11 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $student) {
     );
     $counts[$component][$shirtSize] = ($counts[$component][$shirtSize] ?? 0) + 1;
     $componentTotals[$component]++;
+    $studentsByComponent[$component][$shirtSize][] = [
+        'student_name' => trim((string) ($student['student_name'] ?? '')),
+        'student_number' => trim((string) ($student['student_number'] ?? '')),
+        'course_section' => trim((string) ($student['course_section'] ?? '')),
+    ];
 }
 
 $allSizes = array_fill_keys(
@@ -250,9 +257,10 @@ $summary->setAutoFilter("A{$headerRow}:{$lastColumn}" . ($row - 1));
 foreach ($components as $component) {
     $sheet = $spreadsheet->createSheet();
     $sheet->setTitle($component);
-    $sheet->mergeCells('A1:C1');
+    $sheet->mergeCells('A1:H1');
     $sheet->setCellValue('A1', $component . ' SHIRT SIZE SUMMARY');
     $sheet->fromArray(['Shirt Size', 'Count', 'Percentage'], null, 'A3');
+    $sheet->fromArray(['Shirt Size', 'Student Name', 'Student Number', 'Course / Section'], null, 'E3');
     $componentRow = 4;
     foreach ($sizes as $size) {
         $count = (int) ($counts[$component][$size] ?? 0);
@@ -266,12 +274,35 @@ foreach ($components as $component) {
     }
     $sheet->fromArray(['TOTAL', $componentTotals[$component], $componentTotals[$component] > 0 ? 1 : 0], null, 'A' . $componentRow);
     $sheet->getStyle('C' . $componentRow)->getNumberFormat()->setFormatCode('0.00%');
-    $sheet->getStyle('A1:C1')->applyFromArray([
+
+    $studentRow = 4;
+    foreach ($sizes as $size) {
+        $students = $studentsByComponent[$component][$size] ?? [];
+        usort($students, static function ($left, $right) {
+            return strnatcasecmp($left['student_name'], $right['student_name']);
+        });
+        foreach ($students as $student) {
+            $sheet->fromArray([
+                $size,
+                $student['student_name'] !== '' ? $student['student_name'] : 'Unnamed Student',
+                $student['student_number'],
+                $student['course_section'],
+            ], null, 'E' . $studentRow);
+            $studentRow++;
+        }
+    }
+    $studentLastRow = max(4, $studentRow - 1);
+
+    $sheet->getStyle('A1:H1')->applyFromArray([
         'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => 'FFFFFF']],
         'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '198754']],
         'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
     ]);
     $sheet->getStyle('A3:C3')->applyFromArray([
+        'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+        'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+    ]);
+    $sheet->getStyle('E3:H3')->applyFromArray([
         'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
         'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
     ]);
@@ -282,9 +313,20 @@ foreach ($components as $component) {
     $sheet->getStyle("A3:C{$componentRow}")->applyFromArray([
         'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'B7C4D3']]],
     ]);
+    if ($studentRow > 4) {
+        $sheet->getStyle("E3:H{$studentLastRow}")->applyFromArray([
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'B7C4D3']]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+    }
     $sheet->getColumnDimension('A')->setWidth(28);
     $sheet->getColumnDimension('B')->setWidth(14);
     $sheet->getColumnDimension('C')->setWidth(16);
+    $sheet->getColumnDimension('D')->setWidth(3);
+    $sheet->getColumnDimension('E')->setWidth(20);
+    $sheet->getColumnDimension('F')->setWidth(34);
+    $sheet->getColumnDimension('G')->setWidth(20);
+    $sheet->getColumnDimension('H')->setWidth(28);
     $sheet->freezePane('A4');
 }
 

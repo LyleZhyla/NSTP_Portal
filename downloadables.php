@@ -1483,7 +1483,7 @@ $saturdayWithAttendance = count(array_filter($saturdayChartRows, static fn($row)
                                     <input type="hidden" name="component" value="<?php echo htmlspecialchars($program ?: ''); ?>">
                                     <?php endif; ?>
                                 </div>
-                                <p class="muted-note">Excel summary showing the count of XS, S, M, L, XL, 2XL, 3XL, custom sizes, and students without a saved size for each component.</p>
+                                <p class="muted-note">Excel summary showing the count of each shirt size plus the student names, student numbers, and course/sections assigned to every size.</p>
                                 <button type="submit" class="btn btn-success btn-block">
                                     <i class="fas fa-file-excel mr-1"></i> Download Size Summary
                                 </button>
